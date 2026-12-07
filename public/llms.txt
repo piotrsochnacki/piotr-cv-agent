@@ -1,0 +1,16 @@
+# Piotr Sochnacki — Recruitment AI Agent
+
+Authenticated Web Chat & REST API recruitment agent answering questions strictly from Piotr Sochnacki's verified CV and project profile.
+
+## Public Endpoints (No Auth Required)
+- `GET https://cv.piotrsochnacki.pl/health` — Liveness probe (`{ "status": "ok" }`)
+- `GET https://cv.piotrsochnacki.pl/api/openapi.json` — OpenAPI 3.1.0 specification
+
+## Protected Endpoints (Bearer Token Required)
+- `POST https://cv.piotrsochnacki.pl/api/chat` — Single-turn (`{ "message" }`) or multi-turn (`{ "messages" }`, `user`/`assistant` roles only, max 8 messages / 4,000 chars)
+- `GET https://cv.piotrsochnacki.pl/api/status` — Verifies Bearer token and returns remaining rate/budget quota without consuming requests
+
+## Authentication & Limits
+- Header: `Authorization: Bearer <EVAL_TOKEN>` (validated server-side via SHA-256 hash with expiration)
+- Rate limit: `15 req/min` (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` on `429`)
+- Total budget: `120 requests` per evaluation token (`X-Budget-Remaining`), tracked in Cloudflare KV

@@ -1,0 +1,14 @@
+name = "piotr-cv-agent"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "16fa8422f5b94451a6d3d247d6362eef"
+
+[vars]
+TOKEN_EXPIRES_AT = "2026-12-31T23:59:59Z"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODEL = "gemini-3.8-flash"
+MAX_REQUESTS_PER_MINUTE = "15"
+MAX_TOTAL_REQUESTS = "120"

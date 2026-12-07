@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piotr Sochnacki — Recruitment AI Agent</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261207f" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">PS</span>
+        <div class="brand__text">
+          <span class="brand__name">Piotr Sochnacki</span>
+          <span class="brand__sub">Agent rekrutacyjny</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="status-pill status-pill--quota" id="quotaBadge" hidden>-- / --</span>
+        <button type="button" class="status-pill status-pill--btn" id="apiDocsBtn">API / OpenAPI</button>
+        <button type="button" class="status-pill status-pill--btn status-pill--danger" id="logoutBtn" hidden>Wyloguj</button>
+      </div>
+
+      <div class="mobile-menu-wrap">
+        <button
+          type="button"
+          class="mobile-menu-btn"
+          id="mobileMenuBtn"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="mobileMenuPopover"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+        <div class="mobile-menu-popover" id="mobileMenuPopover" hidden role="menu">
+          <div class="mobile-menu-item mobile-menu-item--quota" id="mobileQuotaItem" hidden>Limit: -- / --</div>
+          <button type="button" class="mobile-menu-item mobile-menu-item--btn" id="mobileApiBtn" role="menuitem">API / OpenAPI</button>
+          <button type="button" class="mobile-menu-item mobile-menu-item--btn mobile-menu-item--danger" id="mobileLogoutBtn" role="menuitem" hidden>Wyloguj</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- AUTH GATE -->
+    <section class="auth-gate" id="authView">
+      <div class="auth-gate__card">
+        <div class="eyebrow" data-i18n="authEyebrow">DOSTĘP AUTORYZOWANY · BEARER TOKEN</div>
+        <h1 class="auth-gate__heading" data-i18n="authTitle">Porozmawiaj z moim agentem CV.</h1>
+        <p class="auth-gate__desc">
+          Agent odpowiada na podstawie mojego zweryfikowanego CV i profilu. Token jest weryfikowany po stronie serwera (hash SHA-256) i przechowywany wyłącznie w pamięci bieżącej sesji przeglądarki.
+        </p>
+
+        <form class="ai-chat__form auth-gate__form" id="authForm" autocomplete="off">
+          <label class="sr-only" for="tokenInput">Bearer Token</label>
+          <input
+            id="tokenInput"
+            class="ai-chat__input"
+            type="password"
+            placeholder="Wklej token dostępowy..."
+            required
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit" class="ai-chat__send" id="authSubmitBtn" aria-label="Odblokuj agenta" title="Odblokuj agenta">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/>
+              <path d="m12 5 7 7-7 7"/>
+            </svg>
+          </button>
+        </form>
+
+        <p class="auth-gate__error" id="authError" hidden role="alert"></p>
+      </div>
+    </section>
+
+    <!-- SOFT-NEUMORPHIC AI CHAT (TryLume Visual DNA) -->
+    <section class="ai-chat" id="chatView" hidden>
+      <div class="ai-chat__top">
+        <button type="button" class="ai-chat__reset" id="resetBtn" aria-label="Nowa rozmowa" title="Nowa rozmowa" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="ai-chat__messages" id="chatMessages" aria-live="polite">
+        <h1 class="ai-chat__heading" id="chatHeading">Sprawdź profil Piotra.</h1>
+        <p class="ai-chat__intro" id="chatIntro">
+          Jestem agentem rekrutacyjnym Piotra — odpowiem na pytania zgodnie z jego zweryfikowanym CV i zrealizowanymi projektami.
+        </p>
+      </div>
+
+      <div class="ai-chat__chips ai-chat__chips--starter" id="starterChips"></div>
+
+      <form class="ai-chat__form" id="chatForm">
+        <label class="sr-only" for="chatInput">Zadaj pytanie rekrutacyjne</label>
+        <textarea
+          id="chatInput"
+          class="ai-chat__input"
+          rows="1"
+          maxlength="1000"
+          placeholder="Zapytaj o CV, projekty lub stack..."
+        ></textarea>
+        <div class="ai-chat__actions">
+          <button type="submit" class="ai-chat__send" id="sendBtn" disabled aria-label="Wyślij" title="Wyślij">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5"/>
+              <path d="m5 12 7-7 7 7"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="siteFooter" hidden>
+    Limit: 1 000 znaków / wiadomość ·
+    <a href="https://piotrsochnacki.pl" target="_blank" rel="noopener">piotrsochnacki.pl</a> ·
+    <a href="https://trylume.pl" target="_blank" rel="noopener">trylume.pl</a>
+  </footer>
+
+  <!-- API / OPENAPI MODAL -->
+  <div class="modal" id="apiModal" hidden role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal__backdrop" data-modal-close></div>
+    <div class="modal__dialog">
+      <button type="button" class="modal__close" data-modal-close aria-label="Zamknij">&times;</button>
+      <div class="eyebrow">REST API · OPENAPI 3.1</div>
+      <h3 class="modal__title" id="apiModalTitle" data-i18n="apiTitle">Połączenie programowe</h3>
+      <p class="modal__desc" data-i18n="apiDesc">
+        Endpoint <code>POST /api/chat</code> obsługuje zarówno pojedyncze zapytanie <code>{ "message" }</code>, jak i historię <code>{ "messages" }</code> (wyłącznie role <code>user</code> i <code>assistant</code>, max 8 wiadomości / 4 000 znaków).
+      </p>
+      <div class="modal__links">
+        <a class="status-pill status-pill--btn" href="/api/openapi.json" target="_blank" rel="noopener">GET /api/openapi.json ↗</a>
+        <a class="status-pill status-pill--btn" href="/health" target="_blank" rel="noopener">GET /health ↗</a>
+      </div>
+      <pre class="code-block" id="curlSnippet"></pre>
+      <button type="button" class="status-pill status-pill--btn" id="copyCurlBtn" data-i18n="copyCurl">Kopiuj curl</button>
+    </div>
+  </div>
+
+  <script src="/js/app.js?v=20261207f"></script>
+</body>
+</html>
