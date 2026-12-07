@@ -94,9 +94,9 @@
     {
       "name": "TryLume Voice (Field Voice-to-Action)",
       "url": "https://trylume.pl/project.html?id=voice",
-      "type": "Production client deployment (HVAC / installation industry — client name anonymized)",
-      "description": "Multimodal AI web app deployed for a client in the HVAC / installation industry. Turns field voice notes and site photos into structured supplier orders and spreadsheet entries via Gemini API and REST APIs.",
-      "stack": ["Gemini API", "REST APIs", "HTML / CSS / JavaScript"]
+      "type": "Production client deployment (HVAC / installation industry — client name anonymized for third-party privacy)",
+      "description": "Dockerized Gemini multimodal AI app deployed on Google Cloud Run (Audio, Vision, JSON Schema) paired with n8n / Make Voice-to-Action workflows for a client in the HVAC / installation industry. Turns field voice notes and site photos into structured supplier orders, CRM/inventory updates, and PDFs.",
+      "stack": ["Docker", "Google Cloud Run", "Gemini Multimodal (Audio, Vision, JSON Schema)", "n8n", "Make.com", "REST APIs"]
     },
     {
       "name": "TryLume Scope (Multi-Agent Risk Triage Demo)",
@@ -157,9 +157,9 @@
   ],
   "this_recruitment_agent": {
     "url": "https://cv.piotrsochnacki.pl",
-    "architecture": "Cloudflare Pages + Cloudflare Pages Functions (serverless edge) + Cloudflare KV for persistent rate limiting and cost control.",
-    "security_and_limits": "Server-side Bearer token auth (SHA-256 hash + expiration), 15 req/min burst rate limit (HTTP 429 + Retry-After), hard cap of 120 total requests per evaluation token, max 1,000 chars per message (HTTP 413), maxOutputTokens 700, 0 ms prompt-injection Input Gate, PII Scrubber, and Output Guard.",
-    "models_and_cost": "Google Gemini (gemini-3.5-flash-lite primary for ~1.2s latency, automatic failover to gemini-3.8-flash). Cost per query is a fraction of a cent; the 120-request + 700-token cap guarantees minimal total evaluation spend."
+    "architecture": "Cloudflare Pages + Cloudflare Pages Functions (serverless edge) + Cloudflare KV for rate limiting and evaluation budget tracking. KV was chosen as a pragmatic zero-cost edge trade-off for this recruitment scope; because KV is eventually consistent without atomic INCR, Piotr would use Cloudflare Durable Objects or Upstash Redis for strict atomic limits under high parallel concurrency in client production systems.",
+    "security_and_limits": "Server-side Bearer token auth (SHA-256 hash + timing-safe comparison + expiration), 15 req/min rate limit (HTTP 429 + Retry-After), 120-request evaluation budget per token, max 1,000 chars per message (HTTP 413), maxOutputTokens 700, structural Assistant Pre-fill stripping, 0 ms prompt-injection Input Gate, PII Scrubber (PESEL/IBAN/cards/keys), and Output Guard.",
+    "models_and_cost": "Google Gemini multi-model failover chain (gemini-3.5-flash-lite primary with transient 503 retry -> gemini-3.6-flash stable -> gemini-3.8-flash, plus optional cross-provider DeepSeek failover). Returns HTTP 503 + Retry-After if all upstreams fail. The 120-request + 700-token cap keeps total evaluation spend minimal."
   },
   "recruitment_preferences": {
     "work_mode": "Remote (Poland / EU), open to direct client calls and meetings",

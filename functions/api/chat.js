@@ -150,7 +150,7 @@ async function handleChat({ request, env }, baseHeaders) {
     );
   }
 
-  // 6. Grounded LLM call (Gemini 3.5 Flash-Lite -> Gemini 3.8 Flash -> optional DeepSeek)
+  // 6. Grounded LLM call (Gemini 3.5 Flash-Lite -> Gemini 3.6 Flash -> Gemini 3.8 Flash -> optional DeepSeek)
   let llmResult;
   try {
     llmResult = await generateGroundedReply(scrubbedMessages, isEn, env);
@@ -164,8 +164,11 @@ async function handleChat({ request, env }, baseHeaders) {
         remainingRequests: quota.remainingRequests,
         totalLimit: quota.totalLimit,
       },
-      500,
-      quotaHeaders
+      503,
+      {
+        ...quotaHeaders,
+        'Retry-After': '5',
+      }
     );
   }
 

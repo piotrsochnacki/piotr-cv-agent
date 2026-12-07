@@ -1,5 +1,5 @@
-// LLM execution layer: Google Gemini primary (gemini-3.8-flash -> gemini-3.5-flash-lite failover)
-// with optional DeepSeek secondary failover when DEEPSEEK_API_KEY is configured.
+// LLM execution layer: Google Gemini primary (gemini-3.5-flash-lite -> gemini-3.6-flash -> gemini-3.8-flash failover)
+// with transient 503 retry and optional DeepSeek secondary failover when DEEPSEEK_API_KEY is configured.
 
 import { CANDIDATE_PROFILE } from './profile-data.js';
 
@@ -56,7 +56,7 @@ async function fetchJsonWithTimeout(url, options, timeoutMs = LLM_TIMEOUT_MS) {
 
 async function callGemini(apiKey, model, messages, systemPrompt, opts = {}) {
   const { useJsonMode = true, temperature = 0.2 } = opts;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const contents = messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
@@ -75,7 +75,10 @@ async function callGemini(apiKey, model, messages, systemPrompt, opts = {}) {
 
   const { ok, status, rawBody } = await fetchJsonWithTimeout(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: systemPrompt }] },
       contents,
@@ -84,7 +87,9 @@ async function callGemini(apiKey, model, messages, systemPrompt, opts = {}) {
   });
 
   if (!ok) {
-    throw new Error(`Gemini ${model} HTTP ${status}: ${rawBody.slice(0, 160)}`);
+    const err = new Error(`Gemini ${model} HTTP ${status}: ${rawBody.slice(0, 160)}`);
+    err.httpStatus = status;
+    throw err;
   }
 
   let data;
@@ -289,17 +294,19 @@ export async function generateGroundedReply(messages, isEn, env) {
 
   if (geminiKey) {
     const primaryModel = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const fallbackModel = env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
+    const fallbackModel = env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash';
+    const secondaryFallbackModel = env.GEMINI_SECONDARY_FALLBACK_MODEL || 'gemini-3.8-flash';
 
-    // 1. Primary Gemini JSON mode
+    // 1. Primary Gemini JSON mode (with 1 fast retry on transient 503 high demand)
     attempts.push({
       provider: 'gemini',
       model: primaryModel,
       failover: false,
+      retryOn503: true,
       run: () => callGemini(geminiKey, primaryModel, messages, systemPrompt, { useJsonMode: true, temperature: 0.2 }),
     });
-    // 2. Immediate failover to Gemini Flash-Lite on timeout/503/JSON error
-    if (fallbackModel !== primaryModel) {
+    // 2. Failover to stable Gemini Flash (separate quota pool)
+    if (fallbackModel && fallbackModel !== primaryModel) {
       attempts.push({
         provider: 'gemini',
         model: fallbackModel,
@@ -307,9 +314,19 @@ export async function generateGroundedReply(messages, isEn, env) {
         run: () => callGemini(geminiKey, fallbackModel, messages, systemPrompt, { useJsonMode: true, temperature: 0.15 }),
       });
     }
+    // 3. Secondary Gemini failover (separate quota pool)
+    if (secondaryFallbackModel && secondaryFallbackModel !== primaryModel && secondaryFallbackModel !== fallbackModel) {
+      attempts.push({
+        provider: 'gemini',
+        model: secondaryFallbackModel,
+        failover: true,
+        run: () =>
+          callGemini(geminiKey, secondaryFallbackModel, messages, systemPrompt, { useJsonMode: true, temperature: 0.15 }),
+      });
+    }
   }
 
-  // 3. Optional secondary failover to DeepSeek if configured
+  // 4. Optional cross-provider failover to DeepSeek if configured
   if (deepseekKey) {
     const dsModel = env.DEEPSEEK_MODEL || 'deepseek-chat';
     attempts.push({
@@ -320,7 +337,7 @@ export async function generateGroundedReply(messages, isEn, env) {
     });
   }
 
-  // 4. Last-resort non-JSON mode recovery on primary Gemini model
+  // 5. Last-resort non-JSON mode recovery on primary Gemini model
   if (geminiKey) {
     const primaryModel = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     attempts.push({
@@ -333,21 +350,29 @@ export async function generateGroundedReply(messages, isEn, env) {
 
   let lastError = null;
   for (const step of attempts) {
-    try {
-      const raw = await step.run();
-      const parsed = parseAgentTurn(raw, messages);
-      if (!parsed) {
-        throw new Error(`${step.provider}/${step.model} returned invalid JSON turn`);
+    const maxTries = step.retryOn503 ? 2 : 1;
+    for (let attemptIdx = 0; attemptIdx < maxTries; attemptIdx++) {
+      try {
+        const raw = await step.run();
+        const parsed = parseAgentTurn(raw, messages);
+        if (!parsed) {
+          throw new Error(`${step.provider}/${step.model} returned invalid JSON turn`);
+        }
+        return {
+          ...parsed,
+          provider: step.provider,
+          model: step.model,
+          failoverUsed: step.failover || attemptIdx > 0,
+        };
+      } catch (err) {
+        lastError = err;
+        console.warn(`[cv-agent] ${step.provider}/${step.model} failed:`, String(err.message || err).slice(0, 180));
+        if (attemptIdx === 0 && maxTries > 1 && err?.httpStatus === 503) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        break;
       }
-      return {
-        ...parsed,
-        provider: step.provider,
-        model: step.model,
-        failoverUsed: step.failover,
-      };
-    } catch (err) {
-      lastError = err;
-      console.warn(`[cv-agent] ${step.provider}/${step.model} failed:`, String(err.message || err).slice(0, 180));
     }
   }
 

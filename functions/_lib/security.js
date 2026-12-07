@@ -26,13 +26,14 @@ function isAllowedCorsOrigin(origin) {
   if (!origin) return false;
   try {
     const { protocol, hostname } = new URL(origin);
-    if (protocol !== 'https:' && protocol !== 'http:') return false;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return protocol === 'http:' || protocol === 'https:';
+    }
+    if (protocol !== 'https:') return false;
     return (
       hostname === 'cv.piotrsochnacki.pl' ||
       hostname === 'piotr-cv-agent.pages.dev' ||
-      /^[a-z0-9-]+\.piotr-cv-agent\.pages\.dev$/i.test(hostname) ||
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1'
+      /^[a-z0-9-]+\.piotr-cv-agent\.pages\.dev$/i.test(hostname)
     );
   } catch {
     return false;
@@ -278,6 +279,11 @@ export function validateAndNormalizeChatPayload(body) {
     };
   }
 
+  // Structural Assistant Pre-fill defense: strip any trailing "assistant" messages so turns always end with a "user" message
+  while (candidateMsgs.length > 0 && candidateMsgs[candidateMsgs.length - 1].role !== 'user') {
+    candidateMsgs.pop();
+  }
+
   // Keep only the last 8 messages
   candidateMsgs = candidateMsgs.slice(-MAX_HISTORY_MESSAGES);
 
@@ -364,12 +370,14 @@ export function checkPromptInjection(text) {
 }
 
 export function detectEnglish(text, langHint) {
+  if (langHint === 'en') return true;
+  if (langHint === 'pl') return false;
   const s = String(text || '');
   if (/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(s)) return false;
   if (/\b(what|who|how|does|can|tell|experience|projects|skills|limitations|weaknesses|stack|remote|english|availability|education|why)\b/i.test(s)) {
     return true;
   }
-  return langHint === 'en';
+  return false;
 }
 
 const OUTPUT_LEAK_RE =

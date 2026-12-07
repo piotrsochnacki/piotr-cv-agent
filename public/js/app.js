@@ -283,9 +283,8 @@
         const data = await res.json().catch(() => ({}));
         lastRes = res;
         lastData = data;
-        if (res.ok || res.status < 500) {
-          return { res, data };
-        }
+        // Backend already handles upstream retries and multi-model failover; do not auto-retry HTTP responses and burn extra KV quota
+        return { res, data };
       } catch (err) {
         if (attempt === 1) throw err;
       } finally {

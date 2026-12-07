@@ -117,11 +117,32 @@ export async function onRequestGet({ request }) {
             },
           },
         },
+        HealthResponse: {
+          type: 'object',
+          properties: {
+            status: { type: 'string', example: 'ok' },
+            service: { type: 'string', example: 'piotr-sochnacki-cv-agent' },
+          },
+        },
+        StatusResponse: {
+          type: 'object',
+          properties: {
+            authenticated: { type: 'boolean' },
+            expiresAt: { type: 'string', nullable: true },
+            usedRequests: { type: 'integer' },
+            remainingRequests: { type: 'integer' },
+            totalLimit: { type: 'integer' },
+            rpmLimit: { type: 'integer' },
+            remainingPerMinute: { type: 'integer' },
+            storage: { type: 'string' },
+          },
+        },
         ErrorResponse: {
           type: 'object',
           properties: {
             error: { type: 'string' },
             code: { type: 'string' },
+            retryable: { type: 'boolean' },
           },
         },
       },
@@ -134,6 +155,11 @@ export async function onRequestGet({ request }) {
           responses: {
             200: {
               description: 'Service is healthy',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/HealthResponse' },
+                },
+              },
             },
           },
         },
@@ -154,8 +180,30 @@ export async function onRequestGet({ request }) {
           summary: 'Verify Bearer token and inspect remaining request budget (does not consume quota)',
           security: [{ BearerAuth: [] }],
           responses: {
-            200: { description: 'Token is valid and quota info returned' },
-            401: { description: 'Missing, invalid, or expired Bearer token' },
+            200: {
+              description: 'Token is valid and quota info returned',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/StatusResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Missing, invalid, or expired Bearer token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            405: {
+              description: 'Method not allowed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
           },
         },
       },
@@ -185,10 +233,30 @@ export async function onRequestGet({ request }) {
                 },
               },
             },
-            400: { description: 'Invalid JSON or malformed payload' },
-            401: { description: 'Missing, invalid, or expired Bearer token' },
-            413: { description: 'Message or payload exceeds size limit' },
-            429: { description: 'Per-minute rate limit or total evaluation budget exceeded' },
+            400: {
+              description: 'Invalid JSON or malformed payload',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
+            401: {
+              description: 'Missing, invalid, or expired Bearer token',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
+            405: {
+              description: 'Method not allowed',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
+            413: {
+              description: 'Message or payload exceeds size limit',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
+            429: {
+              description: 'Per-minute rate limit or total evaluation budget exceeded',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
+            503: {
+              description: 'Upstream AI providers temporarily unavailable (includes Retry-After header)',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+            },
           },
         },
       },
