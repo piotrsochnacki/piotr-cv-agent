@@ -283,7 +283,7 @@ function parseAgentTurn(rawText, messages) {
 
 export async function generateGroundedReply(messages, isEn, env) {
   const geminiKey = String(env.GEMINI_API_KEY || '').trim();
-  const deepseekKey = String(env.DEEPSEEK_API_KEY || '').trim();
+  const deepseekKey = String(env.DEEPSEEK_API_KEY || env.GEMINI_API_KEY2 || '').trim();
 
   if (!geminiKey && !deepseekKey) {
     throw new Error('No LLM API key configured (set GEMINI_API_KEY in environment)');
