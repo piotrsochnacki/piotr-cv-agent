@@ -3,7 +3,7 @@ export const CANDIDATE_PROFILE = {
   schema_version: '1.0',
   candidate: {
     name: 'Piotr Sochnacki',
-    headline: 'AI Solutions & Workflow Automation Builder',
+    headline: 'AI Automation Engineer',
     location: 'Kraków, Poland (remote-first, PL / EU)',
     languages: [
       { language: 'Polish', level: 'Native' },
@@ -16,7 +16,7 @@ export const CANDIDATE_PROFILE = {
       linkedin: 'https://www.linkedin.com/in/piotrsochnacki',
     },
     summary:
-      'AI Solutions & Workflow Automation Builder combining over 8 years of enterprise operations (Aon, MM Shared Services, Euroclear Bank, Teleperformance) and 11 years living in London with AI-native product building. Bridges business needs and working software: turns operational bottlenecks into clean web apps, automations, and AI workflows using Antigravity and Claude Code paired with strict runtime validation, security guardrails, and clear UX.',
+      'AI Automation Engineer combining over 8 years of enterprise operations (Aon, MM Shared Services, Euroclear Bank, Teleperformance) and 11 years living in London with AI-native product building. Bridges business needs and working software: turns operational bottlenecks into clean web apps, automations, and AI workflows using Antigravity and Claude Code paired with strict runtime validation, security guardrails, and clear UX.',
   },
   ai_coding_workflow: {
     daily_tools: ['Antigravity', 'Claude Code', 'Git / GitHub'],
