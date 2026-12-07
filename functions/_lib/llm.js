@@ -68,6 +68,8 @@ async function callGemini(apiKey, model, messages, systemPrompt, opts = {}) {
   };
   if (model.includes('gemini-3.8')) {
     generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+  } else if (model.includes('gemini-3.6')) {
+    generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
   }
   if (useJsonMode) {
     generationConfig.responseMimeType = 'application/json';
